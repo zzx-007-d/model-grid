@@ -695,3 +695,67 @@ test('when the pointer leaves the open panel, the selection stays until the pane
   expect(calls).toEqual([])
   await ui.unmount()
 })
+
+const START = { cwd: '/', surface: 'desktop', isInteractive: true } as const
+
+function fakeStart(on: On) {
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+}
+
+test('an effort changed in the app reaches the button without a turn or a click', async ($, on) => {
+  const clock = mock.clock(on)
+  const app: App = {}
+  fakeApp(on, app)
+  fakeStart(on)
+  await $.session.start(START)
+  const ui = await $.ui.mount(BESIDE)
+  await clock.settle()
+  app.session!.effort = 'max'
+  await clock.advance(5100)
+  await clock.settle()
+  expect(await ui.find(button('Opus 5.6 Max'))).toBeDefined()
+  await ui.unmount()
+})
+
+test('while a repeated read is unanswered no other one is sent, and after it they go on', async ($, on) => {
+  const clock = mock.clock(on)
+  const app: App = {}
+  fakeApp(on, app)
+  fakeStart(on)
+  await $.session.start(START)
+  const ui = await $.ui.mount(BESIDE)
+  await clock.settle()
+  const { open: answer, opened } = gate()
+  let reads = 0
+  app.hold = () => (reads++, opened)
+  await clock.advance(5100)
+  await clock.settle()
+  await clock.advance(4000)
+  await clock.settle()
+  expect(reads).toBe(1)
+  answer()
+  app.hold = undefined
+  await clock.settle()
+  app.session!.effort = 'low'
+  await clock.advance(5100)
+  await clock.settle()
+  expect(await ui.find(button('Opus 5.6 Low'))).toBeDefined()
+  await ui.unmount()
+})
+
+test('the open panel closes when the window loses the focus, and opens again', async ($, on) => {
+  const calls = fakeApp(on)
+  mock.clock(on)
+  const ui = await open($)
+  await ui.pointer({ type: 'move', ...LOW_SONNET })
+  await ui.setWindowFocused(false)
+  expect(await ui.find(HAIKU)).toBeUndefined()
+  // The click that brings the window back may come before the news of its focus.
+  await ui.resize({ columns: 24, rows: 2 })
+  await ui.pointer({ type: 'down', x: 20, y: 1, button: 'left' })
+  expect(await ui.find(HAIKU)).toBeDefined()
+  await ui.setWindowFocused(true)
+  expect(await ui.find(HAIKU)).toBeDefined()
+  expect(calls).toEqual([])
+  await ui.unmount()
+})

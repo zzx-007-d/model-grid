@@ -63,5 +63,6 @@ When testing with a newer Claude Code, change its version in `README.md`, in the
 
 - Sizes were measured in the app at 100% zoom: a text cell is 7.8 by 16 pixels, with 14 rows of room above the message box.
 - Changes go through the app's session tools, `ccd_session_mgmt`. One that the app does not answer within 2 minutes is given up; a read, within 10 seconds.
-- A model changed in the app's own menu reaches the button at once. An effort is read when the grid opens and when a turn ends.
+- A model changed in the app's own menu reaches the button at once. The app does not announce a change of effort, so it is read every 5 seconds, when the grid opens and when a turn ends.
+- The app draws its own message box and does not tell a mod about typing there, so typing cannot close the panel.
 - The app does not tell a mod which theme is on, so the light colors are an option.

@@ -9,6 +9,8 @@ const APP = 'ccd_session_mgmt'
 const ANSWER_MS = 120_000
 // A read asks nothing of anyone.
 const READ_MS = 10_000
+// The app does not tell a mod that the effort changed, so it is asked this often.
+const POLL_MS = 5_000
 const current = atom(
   { plugin: 'model-grid', key: 'current' } as const,
   { model: '', effort: '' },
@@ -45,12 +47,26 @@ let queue = Promise.resolve()
 let lastRead = 0
 
 async function sync($: EngineInterface) {
-  const read = ++lastRead
+  const id = ++lastRead
   const now = await readApp($)
   // A slow answer may be older than a pick or than a later read.
-  if (read !== lastRead || lastPick !== settledPick) return
+  if (id !== lastRead || lastPick !== settledPick) return
   known = now
-  await update($, current, () => now)
+  const shown = await read($, current)
+  if (shown.model === now.model && shown.effort === now.effort) return
+  // A pick made during that look is newer than this answer.
+  if (lastPick === settledPick) await update($, current, () => now)
+}
+
+// Set once the button is drawn: elsewhere than in the desktop app nothing is asked.
+let isShown = false
+let isPolling = false
+
+async function poll($: EngineInterface) {
+  if (!isShown || isPolling || lastPick !== settledPick) return
+  isPolling = true
+  await sync($).catch(() => {})
+  isPolling = false
 }
 
 async function apply($: EngineInterface, pick: Choice) {
@@ -104,6 +120,7 @@ export const register: Register = (on, options) => {
   on('session.start', async ($, e, next) => {
     // The app's server may not be up yet: opening the grid reads again.
     void sync($).catch(() => {})
+    $.clock.every(POLL_MS, () => void poll($))
 
     return next(e)
   })
@@ -134,6 +151,7 @@ export const register: Register = (on, options) => {
 
   on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
     if (e.surface !== 'desktop') return next(e)
+    isShown = true
     const { Box, Client } = $.ui.resolve(e)
 
     // A cell of width 0 takes no room beside the message box, and from it the

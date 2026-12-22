@@ -105,6 +105,8 @@ type Local = {
   isLit?: boolean
   // Set while the pointer is off the panel; a new one each time.
   away?: object
+  // Whether the window had the focus when last drawn.
+  hadFocus?: boolean
 }
 
 const HOME = { over: null, grip: 'home', hand: null } as const
@@ -172,7 +174,12 @@ export default function Grid(
     return l.isOpen && isKnown(chosen) ? place(chosen) : buttonDot
   }
 
-  if (surface.state === undefined) surface.setState(CLOSED)
+  const hadFocus = surface.isWindowFocused
+  if (surface.state === undefined) surface.setState({ ...CLOSED, hadFocus })
+  // Only losing the focus closes the panel: the click that opens it may be the one
+  // that brings the window back, and come before the news of its focus.
+  else if (surface.state.hadFocus !== hadFocus)
+    surface.setState({ ...(hadFocus ? surface.state : { ...CLOSED, slip: surface.state.slip }), hadFocus })
   // Set again on every draw, so that it knows the current choice.
   surface.onPointer(e => {
     const local = surface.state ?? CLOSED
@@ -214,7 +221,7 @@ export default function Grid(
         pop: pop || before.pop,
       })
       // A running timer finds nothing left and stops by itself.
-      surface.setState({ ...next, slip: slip ?? (local.slip && STILL) })
+      surface.setState({ ...next, hadFocus: local.hadFocus, slip: slip ?? (local.slip && STILL) })
       if (!slip || local.slip) return
       const stop = surface.every(FRAME_MS, () => {
         const now = surface.state
@@ -224,14 +231,14 @@ export default function Grid(
       })
     }
 
-    // Clicks elsewhere in the app are not heard here, so time closes the panel.
+    // Clicks and typing elsewhere in the app are not heard here, so time closes the panel.
     const waitAway = (shown: Pick<Local, 'over' | 'grip' | 'hand'>) => {
       const away = {}
       go({ isOpen: true, press: 'none', over: shown.over, grip: shown.grip, hand: shown.hand, away })
       const stop = surface.every(AWAY_MS, () => {
         stop()
         const now = surface.state
-        if (now?.away === away) surface.setState({ ...CLOSED, slip: now.slip })
+        if (now?.away === away) surface.setState({ ...CLOSED, hadFocus: now.hadFocus, slip: now.slip })
       })
     }
 

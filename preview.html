@@ -163,8 +163,13 @@ function Grid({ current, isLight }, surface) {
             return l.grip === 'name' ? { x: nameX, y: l.hand.y } : l.hand;
         return l.isOpen && isKnown(chosen) ? place(chosen) : buttonDot;
     };
+    const hadFocus = surface.isWindowFocused;
     if (surface.state === undefined)
-        surface.setState(CLOSED);
+        surface.setState({ ...CLOSED, hadFocus });
+    // Only losing the focus closes the panel: the click that opens it may be the one
+    // that brings the window back, and come before the news of its focus.
+    else if (surface.state.hadFocus !== hadFocus)
+        surface.setState({ ...(hadFocus ? surface.state : { ...CLOSED, slip: surface.state.slip }), hadFocus });
     // Set again on every draw, so that it knows the current choice.
     surface.onPointer(e => {
         const local = surface.state ?? CLOSED;
@@ -204,7 +209,7 @@ function Grid({ current, isLight }, surface) {
                 pop: pop || before.pop,
             });
             // A running timer finds nothing left and stops by itself.
-            surface.setState({ ...next, slip: slip ?? (local.slip && STILL) });
+            surface.setState({ ...next, hadFocus: local.hadFocus, slip: slip ?? (local.slip && STILL) });
             if (!slip || local.slip)
                 return;
             const stop = surface.every(FRAME_MS, () => {
@@ -216,7 +221,7 @@ function Grid({ current, isLight }, surface) {
                     surface.setState({ ...now, slip: rest });
             });
         };
-        // Clicks elsewhere in the app are not heard here, so time closes the panel.
+        // Clicks and typing elsewhere in the app are not heard here, so time closes the panel.
         const waitAway = (shown) => {
             const away = {};
             go({ isOpen: true, press: 'none', over: shown.over, grip: shown.grip, hand: shown.hand, away });
@@ -224,7 +229,7 @@ function Grid({ current, isLight }, surface) {
                 stop();
                 const now = surface.state;
                 if (now?.away === away)
-                    surface.setState({ ...CLOSED, slip: now.slip });
+                    surface.setState({ ...CLOSED, hadFocus: now.hadFocus, slip: now.slip });
             });
         };
         if (!local.isOpen) {
@@ -358,6 +363,7 @@ function draw(node) {
 
 const surface = {
   elements: { Box: 'Box', Text: 'Text' },
+  isWindowFocused: true,
   isMotionReduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
   get state() { return state },
   get columns() { return size.columns },

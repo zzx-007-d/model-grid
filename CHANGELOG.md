@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0 (2026-12-22)
+
+- An effort changed in the app's own menu shows on the button within about 5 seconds.
+- The panel closes at once when you switch to another window.
+
 ## 0.1.0 (2026-12-22)
 
 First public version.

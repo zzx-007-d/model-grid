@@ -1,6 +1,6 @@
 {
   "name": "model-grid",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Pick model and effort by dragging onto a grid above the prompt.",
   "author": {
     "name": "zzx-007-d"
