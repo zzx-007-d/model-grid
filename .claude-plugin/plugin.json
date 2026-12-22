@@ -1,0 +1,22 @@
+{
+  "name": "model-grid",
+  "version": "0.1.0",
+  "description": "Pick model and effort by dragging onto a grid above the prompt.",
+  "author": {
+    "name": "zzx-007-d"
+  },
+  "license": "MIT",
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "theme": {
+      "type": "string",
+      "title": "Panel colors",
+      "description": "Match this to the theme of the Claude app: dark or light.",
+      "options": [
+        "dark",
+        "light"
+      ],
+      "default": "dark"
+    }
+  }
+}

@@ -1,0 +1,36 @@
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CLAUDE_CODE_VERSION: 2.1.356
+
+jobs:
+  checks:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm install -g @anthropic-ai/claude-code@$CLAUDE_CODE_VERSION
+      - name: preview.html matches hooks/
+        run: |
+          node scripts/build-preview.mjs
+          git diff --exit-code preview.html
+      - run: claude plugin test .
+      - run: claude plugin validate .
+      - name: Check the types
+        run: |
+          curl -fsSL --create-dirs -o .claude-plugin/types/claude-code/index.d.ts "https://raw.githubusercontent.com/anthropics/claude-code/v$CLAUDE_CODE_VERSION/mods/types/claude-code.d.ts"
+          npx -y -p typescript@5.6.3 tsc -p .

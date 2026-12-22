@@ -1,0 +1,13 @@
+{
+  "name": "zzx-model-grid",
+  "description": "Model and effort picker for the Claude desktop app",
+  "owner": {
+    "name": "zzx-007-d"
+  },
+  "plugins": [
+    {
+      "name": "model-grid",
+      "source": "./"
+    }
+  ]
+}
