@@ -61,7 +61,7 @@ When testing with a newer Claude Code, change its version in `README.md`, in the
 
 ## How it works
 
-- Sizes were measured in the app at 100% zoom: a text cell is 7.8 by 16 pixels, with 14 rows of room above the message box.
+- Sizes were measured in the app at 100% zoom: a text cell is 7.8 by 16 pixels, with 14 rows of room above the message box. The app scales the panel with the rest: at 131% it looked right and picked the right point. Below 100% it has not been tried.
 - Changes go through the app's session tools, `ccd_session_mgmt`. One that the app does not answer within 2 minutes is given up; a read, within 10 seconds.
 - A model changed in the app's own menu reaches the button at once. The app does not announce a change of effort, so it is read every 5 seconds, when the grid opens and when a turn ends.
 - The app draws its own message box and does not tell a mod about typing there, so typing cannot close the panel.

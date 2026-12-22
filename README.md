@@ -71,7 +71,6 @@ claude plugin marketplace remove zzx-model-grid
 - It relies on the app's own session tools, so an app update can break it. Last tested with Claude Code 2.1.356 on Windows. It has not been tried on macOS.
 - The list of models is fixed. When a new one comes out, the mod has to be updated.
 - The grid needs a mouse or another pointer. From the keyboard, use the app's own model menu or commands.
-- Sizes are set for the app at 100% zoom.
 - The panel cannot notice clicks or typing elsewhere in the app: it closes 2 seconds after the pointer leaves it, or at once when you switch to another window.
 - An effort changed in the app's own menu can take about 5 seconds to show on the button.
 

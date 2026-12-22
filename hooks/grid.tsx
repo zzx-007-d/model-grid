@@ -4,8 +4,8 @@ import type { Choice } from '../types'
 import { EFFORTS, MODELS, labelOf } from './options'
 
 // The layout is in pixels and is converted to the surface's character cells.
-// shortcut: cell size measured on Desktop at 100% zoom, read it from the engine
-// if the panel looks stretched elsewhere.
+// shortcut: cell size measured on Desktop at 100% zoom, which scales it with the rest;
+// read it from the engine if the panel looks stretched.
 const CELL_X = 7.8
 const CELL_Y = 16
 // Desktop reported 14 rows of room above the prompt: a taller panel is cut.
