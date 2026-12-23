@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 (2026-12-23)
+
+- The button and the panel follow the app's light or dark theme. The `theme` option is no longer needed and has been removed.
+- A right click on the button goes back to the previous choice.
+- The selected effort level and the grid's points are easier to read.
+- Corrected requirement: Claude Code 2.1.331 or later. The README used to say 2.1.286, which lacks features model-grid needs.
+
 ## 0.2.0 (2026-12-22)
 
 - An effort changed in the app's own menu shows on the button within about 5 seconds.

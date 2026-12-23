@@ -47,38 +47,18 @@ const FRAME_MS = 16
 // How long the panel waits for a pointer that went off it.
 const AWAY_MS = 2000
 
-// Read off the app's dark theme: the bar and the message box above and below the button.
-const DARK = {
-  PANEL: '#252525',
-  EDGE: '#404040',
-  BUTTON: '#303030',
-  BUTTON_LIT: '#3c3c3c',
-  DOT: '#707070',
-  DOT_NEAR: '#a0a0a0',
-  MUTED: '#a8a8a8',
-  BRIGHT: '#efefef',
-  CLAY: '#d97757',
-  CLAY_TEXT: '#d97757',
-  CLAY_FAR: '#ad6048',
-  LANDING: '#5a3b30',
-  SHADOW: '#00000050',
-}
-const LIGHT: typeof DARK = {
-  PANEL: '#ffffff',
-  EDGE: '#d6d5d1',
-  BUTTON: '#ffffff',
-  BUTTON_LIT: '#f0efeb',
-  DOT: '#94928c',
-  DOT_NEAR: '#75736d',
-  MUTED: '#6b6963',
-  BRIGHT: '#1f1e1d',
-  CLAY: '#d97757',
-  // Darker than the ball, to be readable on white.
-  CLAY_TEXT: '#b04f2f',
-  CLAY_FAR: '#cc7f63',
-  LANDING: '#f3d8cd',
-  SHADOW: '#00000030',
-}
+// A name is a color of the app's theme, which it follows by itself. The others are the
+// same in both themes; the see-through ones suit whatever is behind them.
+const PANEL = 'inverseText'
+const EDGE = 'promptBorder'
+const MUTED = 'inactive'
+const BRIGHT = 'text'
+const CLAY = '#d97757'
+const DOT = '#808080'
+const LIT = '#80808026'
+const LANDING = '#d9775748'
+const SHADOW = '#00000040'
+const CLEAR = '#00000000'
 
 // A model and a level, by their place in the lists.
 type Spot = { model: number; effort: number }
@@ -137,22 +117,14 @@ function faded({ ball, landing, pop }: Slip): Slip | undefined {
 
 const between = (from: number, to: number, share: number) => from + (to - from) * share
 
-function mix(from: string, to: string, share: number) {
-  const channel = (at: number) =>
-    Math.round(between(parseInt(from.slice(at, at + 2), 16), parseInt(to.slice(at, at + 2), 16), share))
-      .toString(16).padStart(2, '0')
-
-  return `#${channel(1)}${channel(3)}${channel(5)}`
-}
+// A color let through by a share, from 0 to 1.
+const faint = (color: string, share: number) => color + Math.round(share * 255).toString(16).padStart(2, '0')
 
 export default function Grid(
-  { current, isLight }: { current: Choice; isLight: boolean },
+  { current }: { current: Choice },
   surface: ClientSurface<Local>,
 ) {
   const { Box, Text } = surface.elements
-  const {
-    PANEL, EDGE, BUTTON, BUTTON_LIT, DOT, DOT_NEAR, MUTED, BRIGHT, CLAY, CLAY_TEXT, CLAY_FAR, LANDING, SHADOW,
-  } = isLight ? LIGHT : DARK
   const chosen = {
     effort: EFFORTS.findIndex(e => e.id === current.effort),
     model: MODELS.findIndex(m => m.id === current.model),
@@ -246,6 +218,9 @@ export default function Grid(
       if (e.type === 'down' && e.button === 'left' && isOnButton) {
         go({ isOpen: true, press: 'opening', ...held('opening') })
         surface.post({ type: 'open' })
+      } else if (e.type === 'down' && e.button === 'right' && isOnButton) {
+        go({ ...CLOSED, isLit: true }, 1)
+        surface.post({ type: 'back' })
       } else if (e.type === 'move' || e.type === 'leave') {
         const isLit = e.type === 'move' && isOnButton
         if (isLit !== (local.isLit ?? false)) go({ ...CLOSED, isLit })
@@ -311,12 +286,13 @@ export default function Grid(
 
   const slip = local.slip ?? STILL
 
-  const button = (right: number, top: number, color: string, dot: number, dotColor: string) => {
+  const button = (right: number, top: number, isLit: boolean, dot: number, dotColor: string) => {
     const left = right - buttonWidth
     const middle = top + BUTTON_HEIGHT / 2
 
     return [
-      box(left, top, buttonWidth, BUTTON_HEIGHT, color, EDGE),
+      box(left, top, buttonWidth, BUTTON_HEIGHT, PANEL, EDGE),
+      isLit && box(left, top, buttonWidth, BUTTON_HEIGHT, LIT, CLEAR),
       circle({ x: left + 17, y: middle }, dot, dotColor),
       label(left + 31, middle, buttonWidth - 40, (
         <Text color={BRIGHT} wrap="truncate-end">
@@ -330,7 +306,7 @@ export default function Grid(
     return (
       <Box width={CLOSED_COLUMNS} height={CLOSED_ROWS}>
         {button(
-          MAX_BUTTON_WIDTH, CLOSED_ROWS * CELL_Y - BUTTON_HEIGHT, local.isLit ? BUTTON_LIT : BUTTON,
+          MAX_BUTTON_WIDTH, CLOSED_ROWS * CELL_Y - BUTTON_HEIGHT, local.isLit ?? false,
           8 + Math.max(0, chosen.effort) + slip.pop * 8, CLAY,
         )}
       </Box>
@@ -347,9 +323,9 @@ export default function Grid(
       {box(0, 0, WIDTH, PANEL_HEIGHT, PANEL, EDGE, 'round')}
       {label(NAMES_LEFT, 21, 50, <Text color={MUTED}>Effort</Text>)}
       {isKnown(shown) && label(landing.x - 27, 21, 54, (
-        <Text bold color={CLAY_TEXT}>{EFFORTS[shown.effort]!.label}</Text>
+        <Text bold color={BRIGHT}>{EFFORTS[shown.effort]!.label}</Text>
       ), 'center')}
-      {isKnown(shown) && circle(landing, BALL, LANDING)}
+      {isKnown(shown) && circle(landing, BALL, LANDING, CLEAR)}
       {MODELS.map((model, m) => {
         const isRow = m === shown.model
         const middle = Y0 + m * STEP_Y
@@ -359,7 +335,7 @@ export default function Grid(
 
         return [
           label(NAMES_LEFT, middle, 54, (
-            <Text bold={isRow} color={mix(MUTED, BRIGHT, lift)}>{model.label.split(' ')[0]}</Text>
+            <Text bold={isRow} color={lift > 0.5 ? BRIGHT : MUTED}>{model.label.split(' ')[0]}</Text>
           )),
           EFFORTS.map((_, e) => {
             const x = X0 + e * STEP_X
@@ -370,18 +346,18 @@ export default function Grid(
             const rest = 5.5 + e
             const width = between(rest, 8, lift)
             const height = between(between(rest, 8 + e * 4 + near * 3, lift), 8, sunk)
-            const color = isRow && e <= shown.effort ? mix(CLAY_FAR, CLAY, near)
+            const color = isRow && e <= shown.effort ? faint(CLAY, between(0.7, 1, near))
               // The current choice stays marked while another is selected.
               : m === chosen.model && e === chosen.effort ? BRIGHT
-              : mix(DOT, DOT_NEAR, lift)
+              : DOT
 
-            return box(x - width / 2, middle - height / 2, width, height, color)
+            return box(x - width / 2, middle - height / 2, width, height, color, CLEAR)
           }),
         ]
       })}
       {/* Open, the ball is off the button and in the hand. */}
-      {button(WIDTH, BUTTON_TOP, BUTTON_LIT, 6, DOT)}
-      {circle(plus(ball, { x: 0, y: 1.5 }), Math.min(BALL, ballSize + 3), SHADOW, '#00000000')}
+      {button(WIDTH, BUTTON_TOP, true, 6, DOT)}
+      {circle(plus(ball, { x: 0, y: 1.5 }), Math.min(BALL, ballSize + 3), SHADOW, CLEAR)}
       {circle(ball, ballSize, CLAY)}
     </Box>
   )

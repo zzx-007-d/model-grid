@@ -1,8 +1,10 @@
 # Contributing
 
+model-grid is a mod: a Claude Code plugin that changes the app's interface.
+
 ## Reporting a bug
 
-Open an issue with your operating system, the app's theme and zoom, and the Claude Code version that `/status` shows in the app. Describe what you did, what you expected and what happened. If a message appeared, include its text.
+Open an [issue](https://github.com/zzx-007-d/model-grid/issues) with your operating system, the app's theme and zoom, and the Claude Code version that `/status` shows in the app. Describe what you did, what you expected and what happened. If a message appeared, include its text.
 
 ## Setup
 
@@ -13,9 +15,9 @@ claude plugin marketplace add ./
 claude plugin install model-grid@zzx-model-grid
 ```
 
-If you already have the published version, first run `claude plugin marketplace remove zzx-model-grid`. Run it again before going back to the published version. It also deletes the saved theme.
+If you already have the published version, first run `claude plugin marketplace remove zzx-model-grid`. Run it again before going back to the published version.
 
-Edits reach new sessions.
+Your edits take effect in new sessions.
 
 ## Files
 
@@ -25,6 +27,15 @@ Edits reach new sessions.
 - `tests/grid.test.tsx`: the tests, run against a stand-in for the app
 - `preview.html`: the panel in a browser. The part between its two marker lines is generated.
 - `scripts/build-preview.mjs`: generates that part from `hooks/`
+- `docs/`: the two recordings in the README, taken from `preview.html` at 440 by 310 pixels and double density
+
+## How it works
+
+- Sizes were measured in the app at 100% zoom: a text cell is 7.8 by 16 pixels, with 14 rows of room above the message box. The app scales the panel with the rest: at 131% it looked right and picked the right point. Below 100% it has not been tried.
+- Changes go through the app's session tools, `ccd_session_mgmt`. The mod gives up on a change after 2 minutes without an answer, and on a read after 10 seconds.
+- A model changed in the app's own menu reaches the button at once. The app does not announce a change of effort, so it is read every 5 seconds, when the grid opens and when a turn ends.
+- The app draws its own message box and does not tell a mod about typing there, so typing cannot close the panel.
+- The app does not tell a mod which theme is on, but it draws some color names, such as `text` and `inverseText`, in the colors of its theme. The panel uses those, and see-through colors that suit both themes. `light-dark()` and the app's own names, such as `surface-0`, do not work.
 
 ## Checks
 
@@ -57,12 +68,6 @@ Update `hooks/options.ts`, the model names in `tests/grid.test.tsx`, and the sta
 
 Raise `version` in `.claude-plugin/plugin.json` and add the changes to `CHANGELOG.md`. Without a new version number, `claude plugin update` leaves people on the old copy.
 
-When testing with a newer Claude Code, change its version in `README.md`, in the download command above and in `.github/workflows/checks.yml`.
+## Testing with a newer Claude Code
 
-## How it works
-
-- Sizes were measured in the app at 100% zoom: a text cell is 7.8 by 16 pixels, with 14 rows of room above the message box. The app scales the panel with the rest: at 131% it looked right and picked the right point. Below 100% it has not been tried.
-- Changes go through the app's session tools, `ccd_session_mgmt`. One that the app does not answer within 2 minutes is given up; a read, within 10 seconds.
-- A model changed in the app's own menu reaches the button at once. The app does not announce a change of effort, so it is read every 5 seconds, when the grid opens and when a turn ends.
-- The app draws its own message box and does not tell a mod about typing there, so typing cannot close the panel.
-- The app does not tell a mod which theme is on, so the light colors are an option.
+Change its version in `README.md`, in the download command above and in `.github/workflows/checks.yml`.

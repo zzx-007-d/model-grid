@@ -38,6 +38,17 @@ async function readApp($: EngineInterface): Promise<Choice> {
 
 // What the app last said; the button goes back to it if the app stops answering.
 let known: Choice = { model: '', effort: '' }
+// The last choice the app settled on and the one before it, which a right click goes back to.
+let settled: Choice = known
+let before: Choice = known
+
+function settle(now: Choice) {
+  // The app may leave the effort out for a while: that is not another choice.
+  const isSame = now.model === settled.model && (!now.effort || !settled.effort || now.effort === settled.effort)
+  if (!isSame) before = settled
+  if (!isSame || now.effort) settled = now
+}
+
 // Picks are applied one at a time, and one that a newer pick overtook is dropped.
 let lastPick = 0
 let settledPick = 0
@@ -52,6 +63,7 @@ async function sync($: EngineInterface) {
   // A slow answer may be older than a pick or than a later read.
   if (id !== lastRead || lastPick !== settledPick) return
   known = now
+  settle(now)
   const shown = await read($, current)
   if (shown.model === now.model && shown.effort === now.effort) return
   // A pick made during that look is newer than this answer.
@@ -87,9 +99,12 @@ async function apply($: EngineInterface, pick: Choice) {
 
 // A pick without an effort keeps the one the app has, if any.
 async function change($: EngineInterface, pick: Choice, id: number) {
+  const isEffortAsked = pick.effort !== ''
   let failure = 'Change failed'
   try {
     known = await readApp($)
+    // A pick made before anything was read: this is the choice before it.
+    if (!settled.model) settle(known)
     pick = { ...pick, effort: pick.effort || known.effort }
     if (pick.model !== known.model) {
       await callApp($, 'set_session_model', { model: pick.model })
@@ -98,6 +113,8 @@ async function change($: EngineInterface, pick: Choice, id: number) {
     }
     // Read again: the app may change the effort along with the model.
     known = await readApp($)
+    // The new model has no levels: there is nothing to keep.
+    if (!isEffortAsked && !known.effort) pick = { ...pick, effort: '' }
     if (pick.effort && pick.effort !== known.effort) {
       await callApp($, 'set_session_effort', { effort: pick.effort })
       known = { ...known, effort: pick.effort }
@@ -111,12 +128,13 @@ async function change($: EngineInterface, pick: Choice, id: number) {
     $.ui.toast(`Now set to ${labelOf(MODELS, known.model)}, effort ${labelOf(EFFORTS, known.effort) || 'not available'}`)
   if (id !== lastPick) return
   settledPick = id
+  settle(known)
   // Reads still on their way started before this one.
   lastRead++
   await update($, current, () => known)
 }
 
-export const register: Register = (on, options) => {
+export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     // The app's server may not be up yet: opening the grid reads again.
     void sync($).catch(() => {})
@@ -146,6 +164,12 @@ export const register: Register = (on, options) => {
     // Not awaited: waiting for an earlier pick would use up this hook's time budget.
     if (data.type === 'pick' && model && effort !== undefined) void apply($, { model, effort })
 
+    // While a pick waits for the app, the choice before is not known yet.
+    if (data.type === 'back' && lastPick === settledPick) {
+      if (before.model) void apply($, before)
+      else $.ui.toast('No earlier choice to go back to yet')
+    }
+
     return next(e)
   })
 
@@ -160,7 +184,7 @@ export const register: Register = (on, options) => {
     return (
       <Box width={0}>
         <Box position="absolute" anchor="above" right={1.3}>
-          <Client key="grid" module="./grid.tsx" props={{ current: await read($, current), isLight: options.theme === 'light' }} />
+          <Client key="grid" module="./grid.tsx" props={{ current: await read($, current) }} />
         </Box>
       </Box>
     )

@@ -1,6 +1,6 @@
 {
   "name": "zzx-model-grid",
-  "description": "Model and effort picker for the Claude desktop app",
+  "description": "Change model and effort in the Claude desktop app with a single drag.",
   "owner": {
     "name": "zzx-007-d"
   },

@@ -490,9 +490,10 @@ const centerOf = (n: Node) => {
   const px = (side: string, cell: number) => Number(n.props?.[side]) * cell
   return { x: px('left', 7.8) + px('width', 7.8) / 2, y: px('top', 16) + px('height', 16) / 2, size: px('width', 7.8) }
 }
+const LANDING = '#d9775748'
 const isClay = (n: Node) => {
   const color = String(n.props?.backgroundColor)
-  return parseInt(color.slice(1, 3), 16) - parseInt(color.slice(5, 7), 16) > 60
+  return color.startsWith('#d97757') && color !== LANDING
 }
 const boxesIn = (tree: unknown) => flat(tree).filter(n => n.type === 'Box' && n.props?.backgroundColor)
 const ballIn = (tree: unknown) => boxesIn(tree).filter(isClay).map(centerOf).find(b => b.size > 14)
@@ -503,7 +504,7 @@ const ballIn = (tree: unknown) => boxesIn(tree).filter(isClay).map(centerOf).fin
 function shownIn(tree: unknown) {
   const bold = flat(tree).filter(n => n.type === 'Text' && n.props?.bold).map(n => [n.children].flat(9).join(''))
   const filled = boxesIn(tree).filter(isClay).map(centerOf).filter(b => b.size < 12)
-  const landing = boxesIn(tree).filter(n => n.props?.backgroundColor === '#5a3b30').map(centerOf)
+  const landing = boxesIn(tree).filter(n => n.props?.backgroundColor === LANDING).map(centerOf)
   const model = NAMES.findIndex(n => bold.includes(n))
   const effort = LABELS.findIndex(l => bold.includes(l))
   if (bold.length !== 2 || landing.length !== 1 || filled.length !== effort + 1) return null
@@ -599,23 +600,123 @@ test('at every point of a drag, what is shown is what a release picks', { timeou
   await ui.unmount()
 })
 
-const colorsIn = (tree: unknown) => boxesIn(tree).map(n => n.props?.backgroundColor)
-
-test('the panel is dark unless the light colors are chosen', async ($, on) => {
+test('the colors suit both themes: the app\'s own, clay or see-through', async ($, on) => {
   fakeApp(on)
   const ui = await open($)
-  const colors = colorsIn(await ui.drawn({ in: 'grid' }))
-  expect(colors.includes('#252525')).toBe(true)
-  expect(colors.includes('#ffffff')).toBe(false)
+  const nodes = flat(await ui.drawn({ in: 'grid' }))
+  const colors = new Set(nodes.flatMap(n => [n.props?.color, n.props?.backgroundColor, n.props?.borderColor]).filter(Boolean).map(String))
+  expect(colors.has('inverseText')).toBe(true)
+  const themed = ['text', 'inverseText', 'inactive', 'promptBorder']
+  const isSeeThrough = (color: string) => /^#[0-9a-f]{8}$/.test(color)
+  expect([...colors].filter(c => !themed.includes(c) && c !== '#d97757' && c !== '#808080' && !isSeeThrough(c))).toEqual([])
   await ui.unmount()
 })
 
-test('with the light colors chosen, no dark surface is left', { options: { theme: 'light' } }, async ($, on) => {
-  fakeApp(on)
-  const ui = await open($)
-  const colors = colorsIn(await ui.drawn({ in: 'grid' }))
-  expect(colors.includes('#ffffff')).toBe(true)
-  for (const dark of ['#252525', '#303030', '#3c3c3c']) expect(colors.includes(dark)).toBe(false)
+async function rightClick(ui: Awaited<ReturnType<typeof open>>) {
+  await ui.resize({ columns: 24, rows: 2 })
+  await ui.pointer({ type: 'down', x: 20, y: 1, button: 'right' })
+  await ui.pointer({ type: 'up', x: 20, y: 1, button: 'right' })
+}
+
+test('a right click on the button goes back to the choice before, and another returns', async ($, on) => {
+  const calls = fakeApp(on)
+  const ui = await $.ui.mount(BESIDE)
+  await ui.post({ type: 'open' })
+  await ui.post(pick('claude-fable-5-2', 'max'))
+  expect(await ui.find(button('Fable 5.2 Max'))).toBeDefined()
+  calls.length = 0
+  await rightClick(ui)
+  expect(calls).toEqual(['set_session_model claude-opus-5-6', 'set_session_effort high'])
+  expect(await ui.find(button('Opus 5.6 High'))).toBeDefined()
+  await rightClick(ui)
+  expect(await ui.find(button('Fable 5.2 Max'))).toBeDefined()
+  // The grid stayed closed.
+  expect(await ui.find(HAIKU)).toBeUndefined()
+  await ui.unmount()
+})
+
+test('a right click also goes back from a choice made in the app', async ($, on) => {
+  const session: Record<string, unknown> = { model: 'claude-opus-5-6', effort: 'high' }
+  fakeApp(on, { session })
+  const ui = await $.ui.mount(BESIDE)
+  await ui.post({ type: 'open' })
+  Object.assign(session, { model: 'claude-sonnet-5-6', effort: 'low' })
+  await ui.post({ type: 'open' })
+  await rightClick(ui)
+  expect(session).toEqual({ model: 'claude-opus-5-6', effort: 'high', session_id: 'self' })
+  await ui.unmount()
+})
+
+test('an effort the app leaves out for a while does not count as a choice', async ($, on) => {
+  const session: Record<string, unknown> = { model: 'claude-fable-5-2', effort: 'max' }
+  const calls = fakeApp(on, { session })
+  const ui = await $.ui.mount(BESIDE)
+  await ui.post({ type: 'open' })
+  for (const effort of [undefined, 'high', undefined, 'high']) {
+    Object.assign(session, { model: 'claude-opus-5-6', effort })
+    await ui.post({ type: 'open' })
+  }
+  await rightClick(ui)
+  expect(calls).toEqual(['set_session_model claude-fable-5-2', 'set_session_effort max'])
+  await ui.unmount()
+})
+
+test('a right click goes back even from a pick made before anything was read', async ($, on) => {
+  const calls = fakeApp(on)
+  const ui = await $.ui.mount(BESIDE)
+  await ui.post(pick('claude-fable-5-2', 'max'))
+  calls.length = 0
+  await rightClick(ui)
+  expect(calls).toEqual(['set_session_model claude-opus-5-6', 'set_session_effort high'])
+  await ui.unmount()
+})
+
+test('going back to a model without effort levels sets the model alone', async ($, on) => {
+  const session: Record<string, unknown> = { model: 'claude-haiku-4-5-20251001' }
+  const calls = fakeApp(on, {
+    session,
+    refuse: tool => {
+      // The app drops the effort along with the model that had it.
+      if (tool === 'get_session' && session.model === 'claude-haiku-4-5-20251001') delete session.effort
+      return tool === 'set_session_effort' && session.model === 'claude-haiku-4-5-20251001' ? 'no levels' : undefined
+    },
+  })
+  const toasts = toastsOf(on)
+  const ui = await $.ui.mount(BESIDE)
+  await ui.post({ type: 'open' })
+  await ui.post(pick('claude-opus-5-6', 'high'))
+  calls.length = 0
+  await rightClick(ui)
+  expect(calls).toEqual(['set_session_model claude-haiku-4-5-20251001'])
+  expect(toasts).toEqual([])
+  await ui.unmount()
+})
+
+test('with no choice before, a right click changes nothing and says so', async ($, on) => {
+  const calls = fakeApp(on)
+  const toasts = toastsOf(on)
+  const ui = await $.ui.mount(BESIDE)
+  await ui.post({ type: 'open' })
+  await rightClick(ui)
+  expect(calls).toEqual([])
+  expect(toasts).toEqual(['No earlier choice to go back to yet'])
+  await ui.unmount()
+})
+
+test('a right click while a pick waits for the app is ignored', async ($, on) => {
+  const { open: release, opened } = gate()
+  let isHeld = false
+  const calls = fakeApp(on, { hold: tool => (isHeld && tool === 'set_session_model' ? opened : undefined) })
+  const ui = await $.ui.mount(BESIDE)
+  await ui.post({ type: 'open' })
+  await ui.post(pick('claude-fable-5-2', 'high'))
+  isHeld = true
+  await ui.post(pick('claude-sonnet-5-6', 'high'))
+  await rightClick(ui)
+  release()
+  await ui.advance(100)
+  expect(calls).toEqual(['set_session_model claude-fable-5-2', 'set_session_model claude-sonnet-5-6'])
+  expect(await ui.find(button('Sonnet 5.6 High'))).toBeDefined()
   await ui.unmount()
 })
 
