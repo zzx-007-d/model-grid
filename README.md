@@ -13,7 +13,7 @@ This is an unofficial project. Anthropic does not make or support it.
 
 ## Install
 
-You need the Claude desktop app with Claude Code 2.1.286 or later. The app includes its own copy: type `/status` in a session to see its version. The mod does not work in WSL sessions, or in SSH sessions when it is installed only on your own computer.
+You need the Claude desktop app with Claude Code 2.1.331 or later. The app includes its own copy: type `/status` in a session to see its version. The mod does not work in WSL sessions, or in SSH sessions when it is installed only on your own computer.
 
 In the app, click **+** next to the message box, then **Plugins** and **Manage plugins**. On the page that opens, click **Add**, then **Add marketplace**, and enter `zzx-007-d/model-grid`. Then add model-grid from that marketplace.
 

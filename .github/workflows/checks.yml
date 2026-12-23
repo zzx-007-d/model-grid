@@ -4,12 +4,15 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Every Monday, with the latest Claude Code: tells when an update breaks the mod.
+  schedule:
+    - cron: "17 6 * * 1"
 
 permissions:
   contents: read
 
 env:
-  CLAUDE_CODE_VERSION: 2.1.356
+  CLAUDE_CODE_VERSION: ${{ github.event_name == 'schedule' && 'latest' || '2.1.356' }}
 
 jobs:
   checks:
@@ -32,5 +35,6 @@ jobs:
       - run: claude plugin validate .
       - name: Check the types
         run: |
-          curl -fsSL --create-dirs -o .claude-plugin/types/claude-code/index.d.ts "https://raw.githubusercontent.com/anthropics/claude-code/v$CLAUDE_CODE_VERSION/mods/types/claude-code.d.ts"
+          version=$(claude --version | cut -d" " -f1)
+          curl -fsSL --create-dirs -o .claude-plugin/types/claude-code/index.d.ts "https://raw.githubusercontent.com/anthropics/claude-code/v$version/mods/types/claude-code.d.ts"
           npx -y -p typescript@5.6.3 tsc -p .

@@ -45,7 +45,7 @@ claude plugin validate .
 npx -p typescript@5.6.3 tsc -p .
 ```
 
-GitHub runs all four on every pull request, and fails if `preview.html` is out of date.
+GitHub runs all four on every pull request, and fails if `preview.html` is out of date. It also runs them every Monday with the latest Claude Code, to notice when an update breaks the mod.
 
 The tests use a stand-in for the app, so also try your change in the real one: check how the panel looks and that a pick goes through.
 
