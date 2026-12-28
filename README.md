@@ -65,7 +65,7 @@ Like every Claude Code plugin, model-grid runs with your permissions. It asks th
 
 ## Known limits
 
-- An app update can break it. Last tested with Claude Code 2.1.356 on Windows.
+- An app update can break it. Last tested with Claude Code 2.1.358 on Windows.
 - A new Claude model appears in the panel only after an update of model-grid.
 - The panel needs a mouse or another pointer. From the keyboard, use the app's own model menu or commands.
 - Clicking or typing elsewhere in the app does not close the panel. It closes 2 seconds after the pointer leaves it, or at once when you switch to another window.

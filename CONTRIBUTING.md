@@ -42,7 +42,7 @@ Your edits take effect in new sessions.
 The type check needs Claude Code's type file, which git does not keep. From the project folder, download it once, and again when the version changes:
 
 ```
-curl -fsSL --create-dirs -o .claude-plugin/types/claude-code/index.d.ts https://raw.githubusercontent.com/anthropics/claude-code/v2.1.356/mods/types/claude-code.d.ts
+curl -fsSL --create-dirs -o .claude-plugin/types/claude-code/index.d.ts https://raw.githubusercontent.com/anthropics/claude-code/v2.1.358/mods/types/claude-code.d.ts
 ```
 
 Until it exists, an editor shows errors. In Windows PowerShell 5, write `curl.exe` instead of `curl`.
