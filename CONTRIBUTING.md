@@ -62,6 +62,8 @@ The tests use a stand-in for the app, so also try your change in the real one: c
 
 ## When a new model comes out
 
+A newer model of a family already in the panel takes that family's row once a session uses it, and is remembered for new sessions. The list still needs an update, for people who have not used the new model yet and for new families.
+
 Update `hooks/options.ts`, the model names in `tests/grid.test.tsx`, and the starting model in `preview.html`, then run the checks. The two recordings in `docs/` show the model names too. The panel has room for four models: to add a fifth, also change the sizes at the top of `hooks/grid.tsx`.
 
 ## Releasing

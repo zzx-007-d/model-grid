@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0 (2026-12-29)
+
+- A newer version of a model in the panel takes that model's row once a session uses it, and new sessions offer it too. Pick it in the app's own menu the first time.
+- To remember those models, the mod saves their names on your computer, in the storage Claude Code keeps for each plugin.
+
 ## 0.3.0 (2026-12-23)
 
 - The button and the panel follow the app's light or dark theme. The `theme` option is no longer needed and has been removed.

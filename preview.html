@@ -26,6 +26,7 @@ const h = (type, props, ...children) => ({ type, props: props ?? {}, children })
 const Grid = (() => {
 // panel: start
 // shortcut: fixed list, update it when the app offers new models (see CONTRIBUTING.md).
+// Until then a newer model takes its family's row once it has been used: see withNewer.
 const MODELS = [
     { id: 'claude-fable-5-2', label: 'Fable 5.2' },
     { id: 'claude-opus-5-6', label: 'Opus 5.6' },
@@ -41,6 +42,22 @@ const EFFORTS = [
 ];
 // An id the lists do not have is shown as it is.
 const labelOf = (list, id) => list.find(x => x.id === id)?.label ?? id;
+// An id such as claude-opus-5-6, claude-opus-6 or either with a date at the end.
+const ID = /^claude-([a-z]+)-(\d{1,2})(?:-(\d{1,2}))?(?:-\d{8})?$/;
+function parse(id) {
+    const [, family = '', major = '', minor = ''] = ID.exec(id) ?? [];
+    return {
+        family,
+        version: Number(major) * 100 + Number(minor),
+        label: `${family.charAt(0).toUpperCase()}${family.slice(1)} ${major}${minor && '.' + minor}`,
+    };
+}
+// The rows with this model in its family's one, if it is newer than the model there.
+function withNewer(models, id) {
+    const { family, version, label } = parse(id);
+    const row = models.map(m => parse(m.id)).findIndex(m => family !== '' && m.family === family && m.version < version);
+    return row < 0 ? models : models.map((m, i) => (i === row ? { id, label } : m));
+}
 // The layout is in pixels and is converted to the surface's character cells.
 // shortcut: cell size measured on Desktop at 100% zoom, which scales it with the rest;
 // read it from the engine if the panel looks stretched.
@@ -119,14 +136,14 @@ function faded({ ball, landing, pop }) {
 const between = (from, to, share) => from + (to - from) * share;
 // A color let through by a share, from 0 to 1.
 const faint = (color, share) => color + Math.round(share * 255).toString(16).padStart(2, '0');
-function Grid({ current }, surface) {
+function Grid({ current, models = MODELS }, surface) {
     const { Box, Text } = surface.elements;
     const chosen = {
         effort: EFFORTS.findIndex(e => e.id === current.effort),
-        model: MODELS.findIndex(m => m.id === current.model),
+        model: models.findIndex(m => m.id === current.model),
     };
     // The id of a model not in the list is shortened, to leave room for the effort.
-    const modelLabel = labelOf(MODELS, current.model).replace(/^claude-|-\d{8}$/g, '') || 'Model';
+    const modelLabel = labelOf([...models, ...MODELS], current.model).replace(/^claude-|-\d{8}$/g, '') || 'Model';
     const effortLabel = labelOf(EFFORTS, current.effort) || '–';
     const buttonWidth = Math.min(MAX_BUTTON_WIDTH, 42 + (modelLabel.length + 1 + effortLabel.length) * CELL_X);
     const buttonDot = { x: WIDTH - buttonWidth + 17, y: BUTTON_TOP + BUTTON_HEIGHT / 2 };
@@ -159,7 +176,7 @@ function Grid({ current }, surface) {
         const isOnName = x < (local.grip === 'free' ? NAMES_DEEP : NAMES_RIGHT);
         const isOff = y >= BUTTON_TOP || y < -MARGIN || x < -MARGIN || x > WIDTH + MARGIN;
         const spot = isOff ? null : {
-            model: step((y - Y0) / STEP_Y, MODELS.length, local.over?.model),
+            model: step((y - Y0) / STEP_Y, models.length, local.over?.model),
             effort: isOnName ? chosen.effort : step((x - X0) / STEP_X, EFFORTS.length, local.over?.effort),
         };
         const held = (press) => spot ? {
@@ -167,7 +184,7 @@ function Grid({ current }, surface) {
             grip: isOnName ? 'name' : 'free',
             hand: place({
                 effort: isOnName ? chosen.effort : free((x - X0) / STEP_X, EFFORTS.length),
-                model: free((y - Y0) / STEP_Y, MODELS.length),
+                model: free((y - Y0) / STEP_Y, models.length),
             }),
         }
             // Not held, the last selection stays on show: only a click picks.
@@ -242,7 +259,7 @@ function Grid({ current }, surface) {
                 return go({ isOpen: true, press: 'none', ...(spot ? held('none') : HOME) });
             const { model, effort } = selected(local);
             // The effort shown may be older than the app's: on a name none is sent.
-            surface.post({ type: 'pick', model: MODELS[model].id, effort: local.grip === 'name' ? '' : EFFORTS[effort]?.id ?? '' });
+            surface.post({ type: 'pick', model: models[model].id, effort: local.grip === 'name' ? '' : EFFORTS[effort]?.id ?? '' });
             go(CLOSED, 1);
         }
         else if (e.type === 'leave' && local.press === 'none') {
@@ -280,7 +297,7 @@ function Grid({ current }, surface) {
         label(NAMES_LEFT, 21, 50, h(Text, { color: MUTED }, "Effort")),
         isKnown(shown) && label(landing.x - 27, 21, 54, (h(Text, { bold: true, color: BRIGHT }, EFFORTS[shown.effort].label)), 'center'),
         isKnown(shown) && circle(landing, BALL, LANDING, CLEAR),
-        MODELS.map((model, m) => {
+        models.map((model, m) => {
             const isRow = m === shown.model;
             const middle = Y0 + m * STEP_Y;
             // How much of the ball this row feels: all on it, nothing a row away.

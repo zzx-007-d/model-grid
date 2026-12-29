@@ -61,12 +61,12 @@ claude plugin marketplace remove zzx-model-grid
 
 ## Permissions and privacy
 
-Like every Claude Code plugin, model-grid runs with your permissions. It asks the app for the details of the current session every 5 seconds and when you use it. From those it uses only the model and the effort, and it changes only those two. It opens no files and sends nothing over the network.
+Like every Claude Code plugin, model-grid runs with your permissions. It asks the app for the details of the current session every 5 seconds and when you use it. From those it uses only the model and the effort, and it changes only those two. So that newer models stay in the panel, it saves the names of the panel's models in the storage Claude Code keeps for each plugin on your computer. It opens no other files and sends nothing over the network.
 
 ## Known limits
 
 - An app update can break it. Last tested with Claude Code 2.1.358 on Windows.
-- A new Claude model appears in the panel only after an update of model-grid.
+- A newer version of a model in the panel, such as the next Opus, takes that model's row after you use it once: pick it in the app's own menu the first time. The older version is then no longer in the panel. A model with a new name appears only after an update of model-grid.
 - The panel needs a mouse or another pointer. From the keyboard, use the app's own model menu or commands.
 - Clicking or typing elsewhere in the app does not close the panel. It closes 2 seconds after the pointer leaves it, or at once when you switch to another window.
 - An effort changed in the app's own menu can take about 5 seconds to show on the button.

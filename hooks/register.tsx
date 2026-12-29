@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { Choice } from '../types'
-import { EFFORTS, MODELS, labelOf } from './options'
+import { EFFORTS, MODELS, labelOf, withNewer } from './options'
 
 const APP = 'ccd_session_mgmt'
 // Long, as the app may be asking the person to approve the change.
@@ -16,6 +16,29 @@ const current = atom(
   { model: '', effort: '' },
   { shape: 'current-1' },
 )
+
+// The panel's models: a newer one takes its family's row once a session uses it.
+let models = MODELS
+// Where they are kept for the next sessions.
+const STORED = 'models'
+let recalled: Promise<void> | undefined
+
+async function recall($: EngineInterface) {
+  const ids = await $.store.get(STORED)
+
+  return Array.isArray(ids) ? ids.map(String) : []
+}
+
+const withStored = (ids: string[]) => ids.reduce((rows, id) => withNewer(rows, id), models)
+
+function learn($: EngineInterface, id: string) {
+  const rows = withNewer(models, id)
+  if (rows === models) return
+  models = rows
+  // Read again first, to keep what other sessions found meanwhile. The panel shown does
+  // not have it, so it stays out of this session's list.
+  void recall($).then(ids => $.store.set(STORED, withStored(ids).map(m => m.id))).catch(() => {})
+}
 
 async function callApp($: EngineInterface, tool: string, args: Record<string, unknown>) {
   let timer: { cancel: () => void } | undefined
@@ -32,6 +55,7 @@ async function callApp($: EngineInterface, tool: string, args: Record<string, un
 
 async function readApp($: EngineInterface): Promise<Choice> {
   const { model = '', effort = '' } = JSON.parse(await callApp($, 'get_session', {}))
+  learn($, model)
 
   return { model, effort }
 }
@@ -125,7 +149,7 @@ async function change($: EngineInterface, pick: Choice, id: number) {
   }
   known = await readApp($).catch(() => known)
   if (!failure && (known.model !== pick.model || (pick.effort && known.effort !== pick.effort)))
-    $.ui.toast(`Now set to ${labelOf(MODELS, known.model)}, effort ${labelOf(EFFORTS, known.effort) || 'not available'}`)
+    $.ui.toast(`Now set to ${labelOf([...models, ...MODELS], known.model)}, effort ${labelOf(EFFORTS, known.effort) || 'not available'}`)
   if (id !== lastPick) return
   settledPick = id
   settle(known)
@@ -159,7 +183,8 @@ export const register: Register = on => {
   on('ui.message', async ($, e, next) => {
     const data = e.data as { type?: string; model?: string; effort?: string }
     if (data.type === 'open') await sync($).catch(() => {})
-    const model = MODELS.find(m => m.id === data.model)?.id
+    // The panel may still show the model that a newer one has just replaced.
+    const model = [...models, ...MODELS].find(m => m.id === data.model)?.id
     const effort = data.effort === '' ? '' : EFFORTS.find(x => x.id === data.effort)?.id
     // Not awaited: waiting for an earlier pick would use up this hook's time budget.
     if (data.type === 'pick' && model && effort !== undefined) void apply($, { model, effort })
@@ -176,6 +201,7 @@ export const register: Register = on => {
   on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
     if (e.surface !== 'desktop') return next(e)
     isShown = true
+    await (recalled ??= recall($).then(ids => { models = withStored(ids) }).catch(() => {}))
     const { Box, Client } = $.ui.resolve(e)
 
     // A cell of width 0 takes no room beside the message box, and from it the
@@ -184,7 +210,7 @@ export const register: Register = on => {
     return (
       <Box width={0}>
         <Box position="absolute" anchor="above" right={1.3}>
-          <Client key="grid" module="./grid.tsx" props={{ current: await read($, current) }} />
+          <Client key="grid" module="./grid.tsx" props={{ current: await read($, current), models }} />
         </Box>
       </Box>
     )

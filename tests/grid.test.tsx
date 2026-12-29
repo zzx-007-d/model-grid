@@ -860,3 +860,92 @@ test('the open panel closes when the window loses the focus, and opens again', a
   expect(calls).toEqual([])
   await ui.unmount()
 })
+
+const OPUS_NAME = at(30, 86)
+
+test('a newer model used in the session takes the row of its family', async ($, on) => {
+  mock.store(on)
+  const calls = fakeApp(on, { session: { model: 'claude-opus-5-7', effort: 'high' } })
+  let ui = await open($)
+  expect(await ui.find(button('Opus 5.7 High'))).toBeDefined()
+  expect(shownIn(await ui.drawn({ in: 'grid' }))).toEqual({ model: 1, effort: 2 })
+  await ui.pointer({ type: 'down', ...LOW_SONNET, button: 'left' })
+  await ui.pointer({ type: 'up', ...LOW_SONNET, button: 'left' })
+  await ui.unmount()
+  calls.length = 0
+  ui = await open($)
+  await ui.pointer({ type: 'down', ...OPUS_NAME, button: 'left' })
+  await ui.pointer({ type: 'up', ...OPUS_NAME, button: 'left' })
+  expect(calls).toEqual(['set_session_model claude-opus-5-7'])
+  await ui.unmount()
+})
+
+test('a newer model is remembered next to those other sessions found', async ($, on) => {
+  const clock = mock.clock(on)
+  const stored: Record<string, unknown> = { models: ['claude-haiku-6'] }
+  on('store.get', (_, e) => ({ value: stored[e.key] }))
+  on('store.set', (_, e) => {
+    stored[e.key] = e.value
+    return { value: undefined }
+  })
+  fakeApp(on, { session: { model: 'claude-opus-5-10', effort: 'high' } })
+  const ui = await open($)
+  await clock.settle()
+  expect(stored).toEqual({ models: ['claude-fable-5-2', 'claude-opus-5-10', 'claude-sonnet-5-6', 'claude-haiku-6'] })
+  await ui.unmount()
+})
+
+test('a remembered model is offered in a new session', async ($, on) => {
+  mock.store(on, { models: ['claude-opus-5-7'] })
+  const calls = fakeApp(on, { session: { model: 'claude-sonnet-5-6', effort: 'high' } })
+  const ui = await open($)
+  await ui.pointer({ type: 'down', ...OPUS_NAME, button: 'left' })
+  await ui.pointer({ type: 'up', ...OPUS_NAME, button: 'left' })
+  expect(calls).toEqual(['set_session_model claude-opus-5-7'])
+  expect(await ui.find(button('Opus 5.7 High'))).toBeDefined()
+  await ui.unmount()
+})
+
+test('an older model, an unknown family or a damaged memory takes no row', async ($, on) => {
+  mock.store(on, { models: ['claude-opus-5-5', 'claude-opus-4-20250514', 7, null] })
+  const app: App = { session: { model: 'claude-opus-4-8', effort: 'high' } }
+  const calls = fakeApp(on, app)
+  for (const model of ['claude-opus-4-8', 'claude-nova-9', 'opus']) {
+    app.session!.model = model
+    const ui = await open($)
+    calls.length = 0
+    await ui.pointer({ type: 'down', ...OPUS_NAME, button: 'left' })
+    await ui.pointer({ type: 'up', ...OPUS_NAME, button: 'left' })
+    expect(calls).toEqual(['set_session_model claude-opus-5-6'])
+    await ui.unmount()
+  }
+})
+
+test('a model whose row a newer one took keeps its name on the button', async ($, on) => {
+  mock.store(on, { models: ['claude-opus-5-7'] })
+  fakeApp(on)
+  const ui = await $.ui.mount(BESIDE)
+  await ui.post({ type: 'open' })
+  expect(await ui.find(button('Opus 5.6 High'))).toBeDefined()
+  await ui.unmount()
+})
+
+test('what another session finds meanwhile does not void a pick on the panel shown', async ($, on) => {
+  const clock = mock.clock(on)
+  const stored: Record<string, unknown> = { models: ['claude-haiku-5-6'] }
+  on('store.get', (_, e) => ({ value: stored[e.key] }))
+  on('store.set', (_, e) => {
+    stored[e.key] = e.value
+    return { value: undefined }
+  })
+  const app: App = {}
+  const calls = fakeApp(on, app)
+  const ui = await $.ui.mount(BESIDE)
+  stored.models = ['claude-haiku-6']
+  app.session!.model = 'claude-opus-5-7'
+  await ui.post({ type: 'open' })
+  await clock.settle()
+  await ui.post(pick('claude-haiku-5-6', 'high'))
+  expect(calls).toEqual(['set_session_model claude-haiku-5-6'])
+  await ui.unmount()
+})

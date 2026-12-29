@@ -2,6 +2,7 @@ import type { ClientSurface, RenderElement } from 'claude-code'
 
 import type { Choice } from '../types'
 import { EFFORTS, MODELS, labelOf } from './options'
+import type { Model } from './options'
 
 // The layout is in pixels and is converted to the surface's character cells.
 // shortcut: cell size measured on Desktop at 100% zoom, which scales it with the rest;
@@ -121,16 +122,16 @@ const between = (from: number, to: number, share: number) => from + (to - from) 
 const faint = (color: string, share: number) => color + Math.round(share * 255).toString(16).padStart(2, '0')
 
 export default function Grid(
-  { current }: { current: Choice },
+  { current, models = MODELS }: { current: Choice; models?: Model[] },
   surface: ClientSurface<Local>,
 ) {
   const { Box, Text } = surface.elements
   const chosen = {
     effort: EFFORTS.findIndex(e => e.id === current.effort),
-    model: MODELS.findIndex(m => m.id === current.model),
+    model: models.findIndex(m => m.id === current.model),
   }
   // The id of a model not in the list is shortened, to leave room for the effort.
-  const modelLabel = labelOf(MODELS, current.model).replace(/^claude-|-\d{8}$/g, '') || 'Model'
+  const modelLabel = labelOf([...models, ...MODELS], current.model).replace(/^claude-|-\d{8}$/g, '') || 'Model'
   const effortLabel = labelOf(EFFORTS, current.effort) || '–'
   const buttonWidth = Math.min(MAX_BUTTON_WIDTH, 42 + (modelLabel.length + 1 + effortLabel.length) * CELL_X)
 
@@ -165,7 +166,7 @@ export default function Grid(
     const isOnName = x < (local.grip === 'free' ? NAMES_DEEP : NAMES_RIGHT)
     const isOff = y >= BUTTON_TOP || y < -MARGIN || x < -MARGIN || x > WIDTH + MARGIN
     const spot = isOff ? null : {
-      model: step((y - Y0) / STEP_Y, MODELS.length, local.over?.model),
+      model: step((y - Y0) / STEP_Y, models.length, local.over?.model),
       effort: isOnName ? chosen.effort : step((x - X0) / STEP_X, EFFORTS.length, local.over?.effort),
     }
     const held = (press: Local['press']): Pick<Local, 'over' | 'grip' | 'hand'> =>
@@ -174,7 +175,7 @@ export default function Grid(
         grip: isOnName ? 'name' : 'free',
         hand: place({
           effort: isOnName ? chosen.effort : free((x - X0) / STEP_X, EFFORTS.length),
-          model: free((y - Y0) / STEP_Y, MODELS.length),
+          model: free((y - Y0) / STEP_Y, models.length),
         }),
       }
       // Not held, the last selection stays on show: only a click picks.
@@ -239,7 +240,7 @@ export default function Grid(
         return go({ isOpen: true, press: 'none', ...(spot ? held('none') : HOME) })
       const { model, effort } = selected(local)
       // The effort shown may be older than the app's: on a name none is sent.
-      surface.post({ type: 'pick', model: MODELS[model]!.id, effort: local.grip === 'name' ? '' : EFFORTS[effort]?.id ?? '' })
+      surface.post({ type: 'pick', model: models[model]!.id, effort: local.grip === 'name' ? '' : EFFORTS[effort]?.id ?? '' })
       go(CLOSED, 1)
     } else if (e.type === 'leave' && local.press === 'none') {
       waitAway(local)
@@ -326,7 +327,7 @@ export default function Grid(
         <Text bold color={BRIGHT}>{EFFORTS[shown.effort]!.label}</Text>
       ), 'center')}
       {isKnown(shown) && circle(landing, BALL, LANDING, CLEAR)}
-      {MODELS.map((model, m) => {
+      {models.map((model, m) => {
         const isRow = m === shown.model
         const middle = Y0 + m * STEP_Y
         // How much of the ball this row feels: all on it, nothing a row away.
